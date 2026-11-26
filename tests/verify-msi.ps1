@@ -25,13 +25,31 @@ if ($pInst.ExitCode -ne 0) {
 Write-Host "[PASS] msiexec /i exited 0" -ForegroundColor Green
 
 try {
-    Write-Host "=== 2. Verify Installed Files & ProgramData Folders ===" -ForegroundColor Cyan
+    Write-Host "=== 2. Verify Installed Files, Bundled .NET 8 & VC++ CRT Runtimes, and ProgramData ===" -ForegroundColor Cyan
     if (-not (Test-Path $installedExe)) { throw "Installed executable missing: $installedExe" }
+    $requiredRuntimes = @(
+        "coreclr.dll",
+        "hostfxr.dll",
+        "hostpolicy.dll",
+        "System.Private.CoreLib.dll",
+        "Microsoft.AspNetCore.dll",
+        "UIAutomationClient.dll",
+        "wpfgfx_cor3.dll",
+        "vcruntime140.dll",
+        "vcruntime140_1.dll",
+        "msvcp140.dll"
+    )
+    foreach ($dll in $requiredRuntimes) {
+        $p = Join-Path $installDir $dll
+        if (-not (Test-Path $p)) { throw "Bundled runtime DLL missing after MSI install: $p" }
+        $v = (Get-Item $p).VersionInfo.FileVersion
+        Write-Host "  [OK] Installed runtime DLL: $dll (v$v)" -ForegroundColor Green
+    }
     foreach ($sub in @("jobs", "captures", "logs")) {
         $d = Join-Path "C:\ProgramData\PadsMcp" $sub
         if (-not (Test-Path $d)) { throw "ProgramData folder missing: $d" }
     }
-    Write-Host "[PASS] Installed binary & C:\ProgramData\PadsMcp\{jobs,captures,logs} verified" -ForegroundColor Green
+    Write-Host "[PASS] Installed binary, .NET 8 + VC++ x64 runtimes, and C:\ProgramData\PadsMcp\{jobs,captures,logs} verified" -ForegroundColor Green
 
     Write-Host "=== 3. Verify Windows Service Registration & Running State ===" -ForegroundColor Cyan
     $svc = $null

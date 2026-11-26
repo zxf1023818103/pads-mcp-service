@@ -52,6 +52,11 @@ jobs:
             -p:SatelliteResourceLanguages=en `
             -o artifacts/publish
 
+      - name: Stage & verify .NET 8 + Visual C++ x64 CRT runtimes
+        shell: pwsh
+        run: |
+          .\installer\stage-runtimes.ps1 -PublishDir "artifacts\publish"
+
       - name: Run MCP protocol & STA concurrency smoke tests
         shell: pwsh
         run: |

@@ -70,7 +70,7 @@ Windows Service (Session 0, LocalSystem)
 
 ## Build & Install
 
-### Option A: Windows Installer (`.msi`, Recommended — Zero .NET Runtime Required)
+### Option A: Windows Installer (`.msi`, Recommended — Zero Runtime Prerequisites)
 
 Download the latest self-contained `PadsMcpService-*-win-x64.msi` from [GitHub Releases](https://github.com/zxf1023818103/pads-mcp-service/releases) or [GitHub Actions Artifacts](https://github.com/zxf1023818103/pads-mcp-service/actions/workflows/ci-msi.yml), then double-click (or install silently):
 
@@ -78,16 +78,15 @@ Download the latest self-contained `PadsMcpService-*-win-x64.msi` from [GitHub R
 msiexec /i PadsMcpService-2.0.1.0-win-x64.msi /qn
 ```
 
-The MSI automatically installs into `C:\Program Files\PadsMcpService\`, creates `C:\ProgramData\PadsMcp\{jobs,captures,logs}` with localized `Users` write permissions, registers & starts the `PadsMcpService` Windows Service (`LocalSystem`, auto-start, crash auto-restart), and supports clean MajorUpgrade & Uninstall via Windows Apps & Features.
+The MSI bundles **both the self-contained .NET 8 (ASP.NET Core + Desktop/WPF) runtime AND app-local Visual C++ x64 CRT runtime (`vcruntime140`, `vcruntime140_1`, `msvcp140`, `concrt140`)** — no external `.NET` or `VC++ Redistributable` installation is required on clean Windows 10/11 machines. It installs into `C:\Program Files\PadsMcpService\`, creates `C:\ProgramData\PadsMcp\{jobs,captures,logs}` with localized `Users` write permissions, registers & starts the `PadsMcpService` Windows Service (`LocalSystem`, auto-start, crash auto-restart), and supports clean MajorUpgrade & Uninstall via Windows Apps & Features.
 
 ### Option B: Build from Source & Script Install
 
 1. **Build / Publish**:
-   - **CLI**: `.\build.ps1` (outputs to `bin\publish\PadsMcpService.exe`)
-   - **Build MSI locally**:
+   - **CLI (framework-dependent)**: `.\build.ps1` (outputs to `bin\publish\PadsMcpService.exe`)
+   - **Build self-contained MSI locally (bundles .NET 8 + VC++ x64 CRT)**:
      ```powershell
-     dotnet publish PadsMcpService.csproj -c Release -r win-x64 --self-contained true -p:SatelliteResourceLanguages=en -o artifacts\publish
-     dotnet build installer\PadsMcpService.Installer.wixproj -c Release -p:PublishDir="$((Resolve-Path artifacts\publish).Path)" -o artifacts\msi
+     .\installer\build-msi.ps1
      ```
    - **Visual Studio**: Open `PadsMcpService.sln` (`Release | x64`).
 
