@@ -1,5 +1,7 @@
 # PADS Automation MCP Service (`pads-mcp-service`)
 
+[![Build, Package MSI & Test](https://github.com/zxf1023818103/pads-mcp-service/actions/workflows/ci-msi.yml/badge.svg)](https://github.com/zxf1023818103/pads-mcp-service/actions/workflows/ci-msi.yml)
+
 A native **.NET 8 (`net8.0-windows`)** Windows Service & Model Context Protocol (MCP) server for automating **Siemens PADS Layout** (`PowerPCB.Application`) and **PADS Designer** (`ViewDraw.Application`) directly from AI coding agents.
 
 Built on the official **`ModelContextProtocol` + `ModelContextProtocol.AspNetCore` (v2.4.0)** C# SDK, a **single dedicated COM STA worker thread + FIFO message queue + `TaskCompletionSource` Futures**, native C# **`dynamic` COM automation**, and **Session 0 → `WinSta0\Default` user-session bridging**.
@@ -68,27 +70,32 @@ Windows Service (Session 0, LocalSystem)
 
 ## Build & Install
 
-### 1. Build / Publish
+### Option A: Windows Installer (`.msi`, Recommended — Zero .NET Runtime Required)
 
-- **CLI**:
-  ```powershell
-  .\build.ps1
-  ```
-  Outputs to `bin\publish\PadsMcpService.exe`.
-- **Visual Studio**: Open `PadsMcpService.sln` (`Release | x64`).
+Download the latest self-contained `PadsMcpService-*-win-x64.msi` from [GitHub Releases](https://github.com/zxf1023818103/pads-mcp-service/releases) or [GitHub Actions Artifacts](https://github.com/zxf1023818103/pads-mcp-service/actions/workflows/ci-msi.yml), then double-click (or install silently):
 
-### 2. Install as Windows Service (One-Click)
+```powershell
+msiexec /i PadsMcpService-2.0.1.0-win-x64.msi /qn
+```
 
-Double-click **`install_service.bat`** (or run `install_service.ps1` as Administrator). It automatically:
-1. Publishes if `bin\publish\PadsMcpService.exe` is missing.
-2. Deploys binaries to `C:\ProgramData\PadsMcp\bin\` and sets `Authenticated Users` ACLs on `bin\`, `jobs\`, `captures\`, and `logs\`.
-3. Registers and starts `PadsMcpService` (`LocalSystem`, auto-start, crash auto-restart).
-4. Registers `pads-mcp` in `%USERPROFILE%\.gemini\config\mcp_config.json`.
-5. Verifies `GET http://127.0.0.1:18765/health` and live `pads_status`.
+The MSI automatically installs into `C:\Program Files\PadsMcpService\`, creates `C:\ProgramData\PadsMcp\{jobs,captures,logs}` with localized `Users` write permissions, registers & starts the `PadsMcpService` Windows Service (`LocalSystem`, auto-start, crash auto-restart), and supports clean MajorUpgrade & Uninstall via Windows Apps & Features.
 
-### 3. Uninstall
+### Option B: Build from Source & Script Install
 
-Double-click **`uninstall_service.bat`** (or run `uninstall_service.ps1` as Administrator).
+1. **Build / Publish**:
+   - **CLI**: `.\build.ps1` (outputs to `bin\publish\PadsMcpService.exe`)
+   - **Build MSI locally**:
+     ```powershell
+     dotnet publish PadsMcpService.csproj -c Release -r win-x64 --self-contained true -p:SatelliteResourceLanguages=en -o artifacts\publish
+     dotnet build installer\PadsMcpService.Installer.wixproj -c Release -p:PublishDir="$((Resolve-Path artifacts\publish).Path)" -o artifacts\msi
+     ```
+   - **Visual Studio**: Open `PadsMcpService.sln` (`Release | x64`).
+
+2. **Install as Windows Service (One-Click Script)**:
+   Double-click **`install_service.bat`** (or run `install_service.ps1` as Administrator) to deploy to `C:\ProgramData\PadsMcp\bin\`, register & start `PadsMcpService`, update `%USERPROFILE%\.gemini\config\mcp_config.json`, and verify `/health` + `pads_status`.
+
+3. **Uninstall (Script Install)**:
+   Double-click **`uninstall_service.bat`** (or run `uninstall_service.ps1` as Administrator).
 
 ---
 
@@ -130,6 +137,14 @@ Double-click **`uninstall_service.bat`** (or run `uninstall_service.ps1` as Admi
 ## Project Layout
 
 ```text
+├── .github/workflows/
+│   └── ci-msi.yml               # GitHub Actions CI: publish, MCP tests, WiX v5 MSI build & install/uninstall test
+├── installer/
+│   ├── PadsMcpService.Installer.wixproj
+│   └── Package.wxs              # WiX v5 MSI installer (ServiceInstall, ServiceConfig, localized ACLs)
+├── tests/
+│   ├── verify-mcp.ps1           # Streamable HTTP MCP + STA concurrency smoke tests
+│   └── verify-msi.ps1           # End-to-end MSI install, service check & clean uninstall test
 ├── PadsMcpService.sln           # Visual Studio solution
 ├── PadsMcpService.csproj        # .NET 8 SDK-style project (ModelContextProtocol 2.4.0)
 ├── src/

@@ -6,11 +6,12 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>PadsMcpService</AssemblyName>
     <RootNamespace>PadsMcp</RootNamespace>
+    <Version>2.0.1</Version>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
-    <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**;installer\**;tests\**;artifacts\**</DefaultItemExcludes>
     <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
 

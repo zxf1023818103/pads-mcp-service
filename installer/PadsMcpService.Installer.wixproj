@@ -1,0 +1,15 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <PropertyGroup>
+    <OutputType>Package</OutputType>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <MsiVersion Condition="'$(MsiVersion)' == ''">2.0.1.0</MsiVersion>
+    <PublishDir Condition="'$(PublishDir)' == ''">..\bin\msi-publish</PublishDir>
+    <OutputName>PadsMcpService-$(MsiVersion)-win-x64</OutputName>
+    <DefineConstants>PublishDir=$(PublishDir);MsiVersion=$(MsiVersion)</DefineConstants>
+    <SuppressIces>ICE61</SuppressIces>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Util.wixext" Version="5.0.2" />
+  </ItemGroup>
+</Project>

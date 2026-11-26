@@ -1,0 +1,116 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+
+  <Package Name="PADS Automation MCP Service"
+           Manufacturer="PadsMcp"
+           Version="$(var.MsiVersion)"
+           UpgradeCode="A9F4E2C1-7B8D-4E53-9C1A-6F20B8E4D321"
+           Scope="perMachine">
+
+    <SummaryInformation Description="Windows Service and .NET 8 MCP Server for Siemens PADS Layout and Designer automation." />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <!-- Localized well-known BUILTIN\Users group resolved safely on any Windows OS language -->
+    <util:QueryWindowsWellKnownSIDs />
+
+    <Property Id="ARPCOMMENTS" Value="Local Streamable HTTP MCP Server (http://127.0.0.1:18765/mcp) for Siemens PADS Layout and Designer." />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/zxf1023818103/pads-mcp-service" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="PadsMcpService" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="CommonAppDataFolder">
+      <Directory Id="PadsMcpDataDir" Name="PadsMcp">
+        <Directory Id="PadsMcpJobsDir" Name="jobs" />
+        <Directory Id="PadsMcpCapsDir" Name="captures" />
+        <Directory Id="PadsMcpLogsDir" Name="logs" />
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="MainFeature" Title="PADS Automation MCP Service" Level="1">
+      <ComponentGroupRef Id="ServiceComponents" />
+      <ComponentGroupRef Id="ApplicationFiles" />
+      <ComponentGroupRef Id="ProgramDataComponents" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <!-- Windows Service executable + SCM registration + failure recovery + lifecycle control -->
+    <ComponentGroup Id="ServiceComponents" Directory="INSTALLFOLDER">
+      <Component Id="PadsMcpServiceComponent" Guid="D1C4A7E2-5F89-4B31-8E6A-2C90F1A3B456">
+        <File Id="PadsMcpServiceExe"
+              Source="$(var.PublishDir)\PadsMcpService.exe"
+              KeyPath="yes" />
+
+        <ServiceInstall Id="PadsMcpServiceInstall"
+                        Name="PadsMcpService"
+                        DisplayName="PADS Automation MCP Service"
+                        Description="Session 0 Windows Service supervising an interactive-session ModelContextProtocol (.NET 8) server with a dedicated COM STA thread (CoInitializeEx + Queue + Future) for PADS Layout / Designer."
+                        Type="ownProcess"
+                        Start="auto"
+                        Account="LocalSystem"
+                        ErrorControl="normal"
+                        Arguments="--port 18765"
+                        Vital="yes">
+          <util:ServiceConfig FirstFailureActionType="restart"
+                              SecondFailureActionType="restart"
+                              ThirdFailureActionType="restart"
+                              RestartServiceDelayInSeconds="5"
+                              ResetPeriodInDays="1" />
+        </ServiceInstall>
+
+        <ServiceControl Id="PadsMcpServiceControl"
+                        Name="PadsMcpService"
+                        Start="install"
+                        Stop="both"
+                        Remove="uninstall"
+                        Wait="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <!-- All remaining published runtime & SDK files (excluding the main exe handled above) -->
+    <ComponentGroup Id="ApplicationFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(var.PublishDir)\**">
+        <Exclude Files="$(var.PublishDir)\PadsMcpService.exe" />
+      </Files>
+    </ComponentGroup>
+
+    <!-- Shared ProgramData folders writable by interactive user-session MCP Host -->
+    <ComponentGroup Id="ProgramDataComponents">
+      <Component Id="PadsMcpJobsFolderComp" Directory="PadsMcpJobsDir" Guid="E2B5C8F3-6A90-4C42-9F7B-3D01A2B4C567">
+        <CreateFolder>
+          <util:PermissionEx User="[WIX_ACCOUNT_USERS]"
+                             GenericRead="yes"
+                             GenericWrite="yes"
+                             GenericExecute="yes"
+                             Delete="yes"
+                             DeleteChild="yes" />
+        </CreateFolder>
+      </Component>
+
+      <Component Id="PadsMcpCapsFolderComp" Directory="PadsMcpCapsDir" Guid="F3C6D9A4-7B01-4D53-AF8C-4E12B3C5D678">
+        <CreateFolder>
+          <util:PermissionEx User="[WIX_ACCOUNT_USERS]"
+                             GenericRead="yes"
+                             GenericWrite="yes"
+                             GenericExecute="yes"
+                             Delete="yes"
+                             DeleteChild="yes" />
+        </CreateFolder>
+      </Component>
+
+      <Component Id="PadsMcpLogsFolderComp" Directory="PadsMcpLogsDir" Guid="A4D7E0B5-8C12-4E64-BF9D-5F23C4D6E789">
+        <CreateFolder>
+          <util:PermissionEx User="[WIX_ACCOUNT_USERS]"
+                             GenericRead="yes"
+                             GenericWrite="yes"
+                             GenericExecute="yes"
+                             Delete="yes"
+                             DeleteChild="yes" />
+        </CreateFolder>
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+</Wix>

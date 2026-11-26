@@ -2,6 +2,11 @@
 bin/
 obj/
 publish/
+artifacts/
+*.msi
+*.cab
+*.wixpdb
+*.sha256
 
 # Visual Studio & IDE caches
 .vs/

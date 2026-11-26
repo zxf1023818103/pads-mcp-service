@@ -1,0 +1,100 @@
+name: Build, Package MSI & Test
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-msi-and-test:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Determine version
+        id: ver
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -match '^v?(\d+\.\d+\.\d+)(?:\.(\d+))?') {
+            $base = $Matches[1]
+            $rev  = if ($Matches[2]) { $Matches[2] } else { "0" }
+            $msiVer = "$base.$rev"
+          } else {
+            [xml]$proj = Get-Content "PadsMcpService.csproj"
+            $v = ($proj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1)
+            if (-not $v) { $v = "2.0.1" }
+            $msiVer = "$v.$env:GITHUB_RUN_NUMBER"
+          }
+          Write-Host "Resolved MSI Version: $msiVer"
+          "msi_version=$msiVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Publish self-contained win-x64 application
+        shell: pwsh
+        run: |
+          dotnet publish PadsMcpService.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:Version=${{ steps.ver.outputs.msi_version }} `
+            -p:SatelliteResourceLanguages=en `
+            -o artifacts/publish
+
+      - name: Run MCP protocol & STA concurrency smoke tests
+        shell: pwsh
+        run: |
+          .\tests\verify-mcp.ps1 -ExePath "artifacts\publish\PadsMcpService.exe" -Port 18768
+
+      - name: Build Windows Installer (.msi) with WiX v5
+        shell: pwsh
+        run: |
+          $pubAbs = (Resolve-Path "artifacts\publish").Path
+          dotnet build installer\PadsMcpService.Installer.wixproj `
+            -c Release `
+            -p:PublishDir="$pubAbs" `
+            -p:MsiVersion=${{ steps.ver.outputs.msi_version }} `
+            -o artifacts/msi
+
+          $msi = Get-ChildItem "artifacts\msi" -Filter "*.msi" | Select-Object -First 1
+          if (-not $msi) { throw "No .msi file produced!" }
+          $hash = (Get-FileHash $msi.FullName -Algorithm SHA256).Hash
+          "$hash  $($msi.Name)" | Set-Content -Path "$($msi.FullName).sha256" -Encoding ASCII
+          Write-Host "Built MSI: $($msi.FullName) ($([math]::Round($msi.Length / 1MB, 2)) MB, SHA256=$hash)"
+
+      - name: Test MSI install, Windows Service startup, MCP runtime & clean uninstall
+        shell: pwsh
+        run: |
+          $msi = Get-ChildItem "artifacts\msi" -Filter "*.msi" | Select-Object -First 1
+          .\tests\verify-msi.ps1 -MsiPath $msi.FullName -LogDir "artifacts\msi-logs"
+
+      - name: Upload MSI & test logs
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PadsMcpService-${{ steps.ver.outputs.msi_version }}-win-x64-msi
+          path: |
+            artifacts/msi/*.msi
+            artifacts/msi/*.sha256
+            artifacts/msi-logs/*.log
+          retention-days: 30
+
+      - name: Publish GitHub Release (on v* tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            artifacts/msi/*.msi
+            artifacts/msi/*.sha256
